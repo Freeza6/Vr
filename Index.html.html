@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f6f5e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Vie Réelle">
+<title>Vie Réelle — simulateur de vie</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AE%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f4f2ee; --surface: #ffffff; --text: #1c1f1d; --muted: #6b7370;
+    --border: #d9d6d0; --brand: #2f6f5e;
+    --accent: #2f6f5e; --accent-contrast: #ffffff;
+    --good: #1f7a4d; --warn: #a56b12; --bad: #b3352c;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-display: Georgia, "Times New Roman", serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171a; --surface: #1c2024; --text: #eef2f1; --muted: #9aa4a2;
+      --border: #2c3237; --brand: #64c4a6;
+      --accent: #64c4a6; --accent-contrast: #10261f;
+      --good: #4fd18b; --warn: #e0aa4a; --bad: #ef6f63;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); }
+  body { padding: 12px; padding-bottom: 40px; -webkit-text-size-adjust: 100%; }
+  button { font-family: inherit; font-size: .95rem; border: 1px solid var(--border); background: var(--surface);
+    color: var(--text); border-radius: var(--radius); padding: .55rem .8rem; cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); font-weight: 600; }
+  button.danger { color: var(--bad); border-color: var(--bad); }
+  button:disabled { opacity: .45; }
+</style>
+<style>
+  #game { max-width: 940px; margin: 0 auto; }
+  .topbar { display: flex; flex-wrap: wrap; gap: .8rem; align-items: center; justify-content: space-between; padding: .8rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); margin-bottom: .8rem; }
+  .who { display: flex; align-items: center; gap: .7rem; }
+  .who .name { font-family: var(--font-display); font-size: 1.3rem; line-height: 1.1; }
+  .who .sub { color: var(--muted); font-size: .82rem; }
+  .avatar { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 1.4rem; background: var(--accent); color: var(--accent-contrast); }
+  .topn { display: flex; gap: 1rem; flex-wrap: wrap; }
+  .topn div { text-align: right; }
+  .topn .lbl { font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .topn .val { font-family: var(--font-mono); font-size: 1rem; font-variant-numeric: tabular-nums; }
+  .bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .5rem .8rem; margin-bottom: .8rem; }
+  .bar { display: grid; grid-template-columns: 5rem 1fr 2.4rem; align-items: center; gap: .45rem; font-size: .8rem; }
+  .bar .lb { color: var(--muted); }
+  .bar .vv { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .track { height: 9px; border-radius: 6px; background: var(--border); overflow: hidden; }
+  .track > i { display: block; height: 100%; border-radius: 6px; background: var(--accent); transition: width .3s; }
+  .track.warn > i { background: var(--warn); }
+  .track.bad > i { background: var(--bad); }
+  .main { display: grid; grid-template-columns: 1.1fr .9fr; gap: .8rem; align-items: start; }
+  @media (max-width: 780px) { .main { grid-template-columns: 1fr; } }
+  .log { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: .3rem; max-height: 260px; overflow-y: auto; order: 2; }
+  .acts { order: 1; }
+  @media (max-width: 780px) { .log { order: 2; } .acts { order: 1; } }
+  .log p { margin: 0; padding: .3rem .5rem; font-size: .85rem; border-bottom: 1px dashed var(--border); }
+  .log p:last-child { border-bottom: 0; }
+  .log .y { color: var(--muted); font-family: var(--font-mono); font-size: .72rem; margin-right: .35rem; }
+  .log .plus { color: var(--good); }
+  .log .minus { color: var(--bad); }
+  .log .big { font-weight: 600; }
+  .acts { display: grid; gap: .5rem; }
+  .grp { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: .6rem .7rem; }
+  .grp h3 { margin: 0 0 .45rem; font-size: .76rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-family: var(--font-sans); }
+  .grp .row { display: flex; flex-wrap: wrap; gap: .35rem; }
+  .grp button { font-size: .8rem; padding: .42rem .62rem; text-align: left; }
+  .grp button small { display: block; color: var(--muted); font-size: .66rem; font-weight: 400; }
+  .grp button.danger small { color: inherit; opacity: .75; }
+  .sous { width: 100%; margin: .3rem 0 .1rem; font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .foot { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .6rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: .7rem .9rem; margin-top: .8rem; }
+  .foot .lbl { font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .foot .val { font-family: var(--font-mono); font-size: 1rem; font-variant-numeric: tabular-nums; }
+  .foot .val.bad { color: var(--bad); }
+  .foot .val.good { color: var(--good); }
+  #status { min-height: 1.1rem; margin-top: .5rem; font-size: .82rem; color: var(--muted); }
+  .over { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: grid; place-items: center; padding: 1rem; z-index: 20; overflow-y: auto; }
+  .over .box { background: var(--surface); color: var(--text); border-radius: var(--radius); padding: 1.2rem 1.3rem; max-width: 420px; border: 1px solid var(--border); }
+  .over h2 { margin-top: 0; font-family: var(--font-display); }
+  .over .score { font-family: var(--font-display); font-size: 2.4rem; margin: .3rem 0; }
+  .muted { color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="game">
+  <div class="topbar">
+    <div class="who">
+      <div class="avatar" id="av">🙂</div>
+      <div><div class="name" id="hname">Alex Martin</div><div class="sub" id="hsub">18 ans · célibataire</div></div>
+    </div>
+    <div class="topn">
+      <div><div class="lbl">Âge</div><div class="val" id="hage">18</div></div>
+      <div><div class="lbl">Année</div><div class="val" id="hyear">2026</div></div>
+      <div><div class="lbl">Statut</div><div class="val" id="hjob">Sans emploi</div></div>
+    </div>
+  </div>
+
+  <div class="bars" id="bars"></div>
+
+  <div class="main">
+    <div class="log" id="log"></div>
+    <div class="acts" id="acts"></div>
+  </div>
+
+  <div class="foot">
+    <div><div class="lbl">Argent</div><div class="val" id="fmon">0 €</div></div>
+    <div><div class="lbl">Revenu / an</div><div class="val" id="finc">0 €</div></div>
+    <div><div class="lbl">Charges / an</div><div class="val" id="fexp">0 €</div></div>
+    <div><div class="lbl">Formation</div><div class="val" id="fedu">Bac</div></div>
+    <div><div class="lbl">Logement</div><div class="val" id="fhome">Chez mes parents</div></div>
+  </div>
+  <p id="banner" hidden><strong>💾 Sauvegarde chargée.</strong> <button id="raz" style="padding:.15rem .5rem;font-size:.75rem;">Repartir de zéro</button></p>
+  <p id="status" role="status"></p>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+
+  const EDU = ["Sans diplôme", "Bac", "Bac+2", "Bac+3", "Bac+5", "Doctorat"];
+
+  // cat: 0 = sans diplôme, 1 = Bac+2, 2 = Bac+3, 3 = Bac+5, 4 = Doctorat, 5 = talent, 6 = trafic
+  const JOBS = {
+    /* --- Sans qualification --- */
+    caissier:   { nom: "Caissier",        sal: 17500, edu: 0, usure: 3, stress: 3, cat: 0, echel: ["Employé", "Chef d'équipe", "Responsable de magasin"] },
+    livreur:    { nom: "Livreur",         sal: 19800, edu: 0, usure: 5, stress: 4, cat: 0, echel: ["Livreur", "Chef de tournée", "Coordinateur logistique"] },
+    ouvrier:    { nom: "Ouvrier",         sal: 21500, edu: 0, usure: 7, stress: 4, cat: 0, echel: ["Ouvrier", "Chef d'équipe", "Contremaître"] },
+    serveur:    { nom: "Serveur",         sal: 20000, edu: 0, usure: 5, stress: 5, cat: 0, echel: ["Serveur", "Chef de rang", "Maître d'hôtel"] },
+    agent:      { nom: "Agent d'entretien", sal: 19000, edu: 0, usure: 5, stress: 2, cat: 0, echel: ["Agent", "Chef d'équipe", "Responsable de site"] },
+    chauffeur:  { nom: "Chauffeur de taxi", sal: 24000, edu: 0, usure: 4, stress: 5, cat: 0, echel: ["Chauffeur", "Gérant de flotte", "Patron de société"] },
+    coiffeur:   { nom: "Coiffeur",        sal: 21000, edu: 0, usure: 4, stress: 3, cat: 0, echel: ["Coiffeur", "Chef de salon", "Propriétaire de salon"] },
+    cuisinier:  { nom: "Cuisinier",       sal: 23000, edu: 0, usure: 6, stress: 7, cat: 0, echel: ["Commis", "Cuisinier", "Chef de cuisine"] },
+    agriculteur:{ nom: "Agriculteur",     sal: 26000, edu: 0, usure: 6, stress: 5, cat: 0, echel: ["Exploitant", "Chef d'exploitation", "Gros exploitant"] },
+    artisan:    { nom: "Artisan (plombier)", sal: 32000, edu: 0, usure: 6, stress: 4, cat: 0, echel: ["Apprenti", "Artisan", "Patron d'entreprise"] },
+
+    /* --- Niveau intermédiaire --- */
+    vendeur:    { nom: "Vendeur",         sal: 22800, edu: 0, usure: 3, stress: 5, cat: 1, echel: ["Vendeur", "Responsable rayon", "Directeur de boutique"] },
+    policier:   { nom: "Policier",        sal: 27000, edu: 0, usure: 5, stress: 7, cat: 1, echel: ["Gardien", "Brigadier", "Commandant"] },
+    militaire:  { nom: "Militaire",       sal: 26000, edu: 0, usure: 7, stress: 6, cat: 1, echel: ["Soldat", "Sergent", "Officier"] },
+    pompier:    { nom: "Pompier",         sal: 28000, edu: 0, usure: 7, stress: 8, cat: 1, echel: ["Sapeur", "Chef d'équipe", "Commandant"] },
+    aide:       { nom: "Aide-soignant",   sal: 23500, edu: 1, usure: 6, stress: 7, cat: 1, echel: ["Aide-soignant", "Référent", "Cadre de santé"] },
+    mecano:     { nom: "Mécanicien",      sal: 26000, edu: 1, usure: 5, stress: 3, cat: 1, echel: ["Mécanicien", "Chef d'atelier", "Patron de garage"] },
+    secretaire: { nom: "Assistant de direction", sal: 25000, edu: 1, usure: 1, stress: 4, cat: 1, echel: ["Assistant", "Office manager", "Directeur administratif"] },
+
+    /* --- Bac+3 --- */
+    infirmier:  { nom: "Infirmier",       sal: 28000, edu: 2, usure: 6, stress: 7, cat: 2, echel: ["Infirmier", "Infirmier référent", "Cadre de santé"] },
+    dev:        { nom: "Développeur",     sal: 42000, edu: 2, usure: 2, stress: 5, cat: 2, echel: ["Développeur", "Lead tech", "Directeur technique"] },
+    comptable:  { nom: "Comptable",       sal: 31000, edu: 2, usure: 2, stress: 4, cat: 2, echel: ["Comptable", "Chef comptable", "Directeur financier"] },
+    commercial: { nom: "Commercial",      sal: 36000, edu: 2, usure: 3, stress: 6, cat: 2, echel: ["Commercial", "Responsable de secteur", "Directeur commercial"] },
+    infograph:  { nom: "Graphiste",       sal: 29000, edu: 2, usure: 1, stress: 4, cat: 2, echel: ["Graphiste", "Directeur artistique", "Directeur de création"] },
+    journaliste:{ nom: "Journaliste",     sal: 30000, edu: 2, usure: 3, stress: 6, cat: 2, echel: ["Journaliste", "Chef de rubrique", "Rédacteur en chef"] },
+    pilote:     { nom: "Pilote de ligne", sal: 95000, edu: 2, usure: 3, stress: 5, cat: 2, echel: ["Copilote", "Commandant", "Instructeur"] },
+
+    /* --- Bac+5 --- */
+    inge:       { nom: "Ingénieur",       sal: 44000, edu: 3, usure: 2, stress: 5, cat: 3, echel: ["Ingénieur", "Chef de projet", "Directeur d'ingénierie"] },
+    prof:       { nom: "Enseignant",      sal: 29000, edu: 3, usure: 4, stress: 5, cat: 3, echel: ["Enseignant", "Professeur principal", "Proviseur"] },
+    avocat:     { nom: "Avocat",          sal: 55000, edu: 3, usure: 3, stress: 8, cat: 3, echel: ["Avocat", "Associé junior", "Associé"] },
+    notaire:    { nom: "Notaire",         sal: 68000, edu: 3, usure: 2, stress: 5, cat: 3, echel: ["Clerc", "Notaire", "Notaire associé"] },
+    banquier:   { nom: "Banquier d'affaires", sal: 72000, edu: 3, usure: 3, stress: 9, cat: 3, echel: ["Analyste", "Associé", "Directeur général"] },
+    architecte: { nom: "Architecte",      sal: 40000, edu: 3, usure: 2, stress: 5, cat: 3, echel: ["Architecte", "Chef de projet", "Associé"] },
+    vete:       { nom: "Vétérinaire",     sal: 42000, edu: 3, usure: 4, stress: 5, cat: 3, echel: ["Vétérinaire", "Associé", "Propriétaire de clinique"] },
+    pilote2:    { nom: "Chef d'entreprise", sal: 85000, edu: 3, usure: 3, stress: 9, cat: 3, echel: ["Gérant", "PDG", "Grand patron"] },
+
+    /* --- Doctorat --- */
+    medecin:    { nom: "Médecin",         sal: 78000, edu: 4, usure: 5, stress: 8, cat: 4, echel: ["Médecin", "Spécialiste", "Chef de service"] },
+    chirurgien: { nom: "Chirurgien",      sal: 130000, edu: 4, usure: 6, stress: 9, cat: 4, echel: ["Interne", "Chirurgien", "Chef de bloc"] },
+    prof2:      { nom: "Prof. universitaire", sal: 52000, edu: 4, usure: 1, stress: 4, cat: 4, echel: ["Chercheur", "Maître de conf.", "Professeur"] },
+    pharmacien: { nom: "Pharmacien",      sal: 60000, edu: 4, usure: 2, stress: 4, cat: 4, echel: ["Pharmacien", "Titulaire", "Groupe de pharmacies"] },
+
+    /* --- Talents --- */
+    footballeur:{ nom: "Footballeur pro",  sal: 90000, edu: 0, usure: 6, stress: 5, cat: 5, talent: 68, echel: ["Espoir", "Titulaire", "Star internationale"] },
+    basketteur: { nom: "Basketteur pro",   sal: 95000, edu: 0, usure: 5, stress: 5, cat: 5, talent: 66, echel: ["Espoir", "Titulaire", "Star NBA"] },
+    tennisman:  { nom: "Tennisman pro",    sal: 85000, edu: 0, usure: 5, stress: 6, cat: 5, talent: 65, echel: ["Espoir", "Top 100", "Top 10 mondial"] },
+    acteur:     { nom: "Acteur",           sal: 70000, edu: 0, usure: 2, stress: 6, cat: 5, talent: 60, echel: ["Figurant", "Second rôle", "Star de cinéma"] },
+    chanteur:   { nom: "Chanteur",         sal: 80000, edu: 0, usure: 3, stress: 6, cat: 5, talent: 62, echel: ["Bar à concerts", "Artiste signé", "Star internationale"] },
+    rappeur:    { nom: "Rappeur",          sal: 85000, edu: 0, usure: 3, stress: 6, cat: 5, talent: 63, echel: ["Mixtape", "Artiste signé", "Star du rap"] },
+    humoriste:  { nom: "Humoriste",        sal: 55000, edu: 0, usure: 3, stress: 6, cat: 5, talent: 58, echel: ["Open mic", "Première partie", "Star du stand-up"] },
+    streamer:   { nom: "Streamer",         sal: 75000, edu: 0, usure: 1, stress: 5, cat: 5, talent: 55, echel: ["Petit stream", "Affilié", "Top streamer"] },
+    youtubeur:  { nom: "YouTubeur",        sal: 65000, edu: 0, usure: 1, stress: 5, cat: 5, talent: 52, echel: ["100 abonnés", "1 M d'abonnés", "Star du web"] },
+    influenceur:{ nom: "Influenceur",      sal: 60000, edu: 0, usure: 1, stress: 4, cat: 5, talent: 50, echel: ["Petit compte", "Sponsorisé", "Méga influenceur"] },
+    mannequin:  { nom: "Mannequin",        sal: 50000, edu: 0, usure: 3, stress: 6, cat: 5, talent: 60, echel: ["Test shots", "Contrats", "Top model"] },
+
+    /* --- Trafics --- */
+    trafiquant: { nom: "Trafiquant",       sal: 0, edu: 0, usure: 3, stress: 10, cat: 6, illegal: true, gain: 45000, prison: .16, echel: ["Petit dealer", "Trafiquant", "Baron de la drogue"] },
+    cambrioleur:{ nom: "Cambrioleur",      sal: 0, edu: 0, usure: 3, stress: 9, cat: 6, illegal: true, gain: 35000, prison: .18, echel: ["Petit délinquant", "Cambrioleur", "Chef de réseau"] },
+    braqueur:   { nom: "Braqueur de banque", sal: 0, edu: 0, usure: 5, stress: 10, cat: 6, illegal: true, gain: 70000, prison: .22, echel: ["Complice", "Braqueur", "Cerveau du braquage"] },
+    escroc:     { nom: "Escroc à l'arnaque", sal: 0, edu: 0, usure: 1, stress: 7, cat: 6, illegal: true, gain: 55000, prison: .12, echel: ["Petite arnaque", "Escroc", "Roi de l'arnaque"] }
+  };
+
+  // Opportunités rares : chacune a un choix, et chaque choix a une conséquence durable.
+  const OPPORTUNITES = [
+    { id: "mob", titre: "Mutation à l'étranger", txt: "Ton entreprise te propose un poste à Londres. Salaire +35 %, mais tu quittes tout le monde.",
+      quand: i => i.job && i.age >= 23, options: [
+        { lib: "Accepter", fn: i => { i.revenu *= 1.35; i.social -= 14; i.bonheur -= 6; i.trait("Expatrié"); return "J'accepte la mutation. Nouvelle vie, nouveau salaire, amis perdus de vue."; } },
+        { lib: "Refuser", fn: i => { i.bonheur += 4; i.social += 4; i.trait("Fidèle à ses proches"); return "Je refuse la mutation. Je reste près des miens."; } } ] },
+    { id: "bourse", titre: "Bourse d'études", txt: "Une bourse complète pour une grande école t'est proposée. Il faut déménager et travailler deux fois plus.",
+      quand: i => i.age >= 17 && i.age <= 25 && i.edu < 4, options: [
+        { lib: "Accepter", fn: i => { i.edu = Math.min(5, i.edu + 2); i.bonheur -= 8; i.energie -= 10; i.social -= 6; i.trait("Boursier"); return "J'accepte la bourse : mon niveau d'études saute de deux crans, au prix de mes années."; } },
+        { lib: "Refuser", fn: i => { i.bonheur += 5; return "Je refuse la bourse et je garde ma vie telle qu'elle est."; } } ] },
+    { id: "startup", titre: "Créer une entreprise", txt: "Un associé te propose de monter une start-up. Il faut mettre 15 000 € et deux ans de ta vie.",
+      quand: i => i.age >= 22 && i.argent >= 15000, options: [
+        { lib: "Se lancer", fn: i => {
+            i.argent -= 15000;
+            if (Math.random() < .5) { i.revenu = Math.max(i.revenu, 90000); i.job = "pilote2"; i.echelon = 1; i.bonheur += 10; i.trait("Entrepreneur"); return "La start-up décolle. Je deviens chef d'entreprise, revenu 90 000 €/an."; }
+            i.bonheur -= 12; i.trait("Faillite"); return "La start-up coule. J'ai perdu mes 15 000 € et deux ans."; } },
+        { lib: "Décliner", fn: i => { i.bonheur += 3; return "Je décline. Pas envie de tout risquer."; } } ] },
+    { id: "dopage", titre: "Produit dopant", txt: "Un préparateur te propose un produit qui améliore tes performances. Interdit, et contrôlé.",
+      quand: i => i.job && JOBS[i.job].cat === 5, options: [
+        { lib: "Accepter", fn: i => {
+            i.talent = Math.min(100, i.talent + 12);
+            if (Math.random() < .45) { i.prison = Math.max(i.prison, 2); i.job = null; i.revenu = 0; i.bonheur -= 20; i.trait("Suspendu"); return "Contrôle positif : suspension de deux ans, carrière brisée."; }
+            return "Je prends le produit. Talent +12, mais je vis avec la peur du contrôle."; } },
+        { lib: "Refuser", fn: i => { i.bonheur += 5; i.trait("Intègre"); return "Je refuse. Je jouerai avec ce que j'ai."; } } ] },
+    { id: "gros", titre: "Gros contrat", txt: "Un sponsor douteux met beaucoup d'argent sur la table, contre ton image.",
+      quand: i => i.age >= 20 && i.job, options: [
+        { lib: "Signer", fn: i => { i.argent += 40000; i.social -= 10; i.bonheur -= 4; i.trait("Compromis"); return "Je signe : +40 000 €, mais mon image en prend un coup."; } },
+        { lib: "Refuser", fn: i => { i.social += 6; i.bonheur += 4; return "Je refuse le contrat. Je préfère garder ma réputation."; } } ] },
+    { id: "immobilier", titre: "Premier achat", txt: "Un petit appartement est à vendre. 25 000 € d'apport, et un prêt sur vingt ans.",
+      quand: i => i.age >= 25 && i.argent >= 25000, options: [
+        { lib: "Acheter", fn: i => { i.argent -= 25000; i.trait("Propriétaire"); i.bonheur += 8; return "J'achète mon premier appartement. Apport de 25 000 €."; } },
+        { lib: "Passer", fn: i => { return "Je laisse passer l'occasion. Le marché attendra."; } } ] },
+    { id: "rock", titre: "Groupe repéré", txt: "Un producteur t'entend et veut te signer. Il faudrait abandonner ce que tu fais actuellement.",
+      quand: i => i.talent >= 55, options: [
+        { lib: "Signer", fn: i => { i.job = "chanteur"; i.revenu = JOBS.chanteur.sal; i.bonheur += 14; i.trait("Artiste"); return "Je signe : je deviens chanteur professionnel."; } },
+        { lib: "Continuer", fn: i => { i.bonheur += 2; return "Je continue comme avant. La musique reste un rêve de côté."; } } ] },
+    { id: "heritage", titre: "Héritage d'un proche", txt: "Un proche décède et te laisse 30 000 €. Personne ne conteste.",
+      quand: i => i.age >= 30, options: [
+        { lib: "Placer", fn: i => { i.argent += 30000; i.trait("Héritier"); return "J'hérite de 30 000 € que je place."; } },
+        { lib: "En profiter", fn: i => { i.argent += 12000; i.bonheur += 12; i.trait("Voyageur"); return "J'hérite et j'en profite : un long voyage autour du monde."; } } ] }
+  ];
+
+  // Placements possibles, du sûr au très risqué.
+  const INV = [
+    { nom: "Livret d'épargne", min: 500,    note: "sûr · +3 % par an",      gain: .03,  risque: 0 },
+    { nom: "Assurance-vie",    min: 3000,   note: "sûr · +5 % par an",      gain: .05,  risque: 0 },
+    { nom: "Bourse (ETF)",     min: 5000,   note: "moyen · +9 % ou -12 %",  gain: .09,  risque: .3 },
+    { nom: "Actions ciblées",  min: 10000,  note: "risqué · +22 % ou -35 %", gain: .22, risque: .5 },
+    { nom: "Crypto",           min: 2000,   note: "très risqué · +90 % ou -70 %", gain: .9, risque: .7 },
+    { nom: "Immobilier locatif", min: 30000, note: "lent · +7 % par an + loyers", gain: .07, risque: .12, loyer: 6000 },
+    { nom: "Commerce de proximité", min: 45000, note: "risqué · +15 % ou -40 %", gain: .15, risque: .45 }
+  ];
+
+  const ORIENTATIONS = [
+    { id: "het", nom: "Hétérosexuel", cible: "F" },
+    { id: "homo", nom: "Homosexuel", cible: "M" },
+    { id: "bi",  nom: "Bisexuel", cible: "B" },
+    { id: "as",  nom: "Asexuel", cible: null }
+  ];
+
+  const LOGEMENTS = [
+    { nom: "Chez mes parents", prix: 0,    confort: 1 },
+    { nom: "Chambre étudiante", prix: 3600, confort: 2 },
+    { nom: "Colocation",       prix: 5400, confort: 2 },
+    { nom: "Studio",           prix: 8400, confort: 3 },
+    { nom: "Appartement 2 pièces", prix: 12000, confort: 4 },
+    { nom: "Maison",           prix: 19000, confort: 5 },
+    { nom: "Belle maison + jardin", prix: 28000, confort: 6 }
+  ];
+
+  const CLE = "vierelle.save.v1";
+  const GENS = ["Alex Martin", "Camille Dubois", "Sam Rousseau", "Léa Bernard", "Noah Petit", "Inès Moreau", "Malik Diallo", "Chloé Garnier", "Yanis Lemoine", "Assia Benali"];
+  const GENS_M = ["Alex Martin", "Sam Rousseau", "Noah Petit", "Malik Diallo", "Yanis Lemoine", "Lucas Perrin", "Adam Cohen"];
+  const GENS_F = ["Camille Dubois", "Léa Bernard", "Inès Moreau", "Chloé Garnier", "Assia Benali", "Jade Mercier", "Louise Fabre"];
+  let pseudoEnCours = GENS[Math.floor(Math.random() * GENS.length)];
+  let S;
+
+  function trait(t) { if (S.traits.indexOf(t) < 0) S.traits.push(t); }
+
+  function fresh(ageDepart) {
+    const n = ageDepart || 18;
+    const malus = Math.max(0, 18 - n);
+    return {
+      nom: pseudoEnCours, age: n, annee: 2026 - (18 - n),
+      sante: 92, bonheur: 85 - malus * 3, energie: 95, forme: 75 - malus * 2, social: 70,
+      edu: 0, eduGoal: null, etudie: 0,
+      job: null, echelon: 0, anc: 0, chomage: 0,
+      argent: Math.max(0, 1200 - malus * 120), revenu: 0,
+      logement: 0,
+      typeAmour: null, partenaire: null, enfants: 0, enfantsListe: [],
+      orientation: "het", notoriete: 0, patrimoine: 0, investis: [],
+      talent: 30 + (n < 18 ? 25 : 0), prison: 0,
+      traits: [], fini: false, log: [], actionsAn: 0, generation: 1, oppsVues: [], opportunite: null, solitude: 0, solitude: 0
+    };
+  }
+
+  function nouvelEnfant() {
+    const f = Math.random() < 0.5;
+    return { nom: (f ? GENS_F : GENS_M)[Math.floor(Math.random() * 7)], sexe: f ? "F" : "M", age: 0, talent: 15 + Math.floor(Math.random() * 65), lien: 70 };
+  }
+
+  // Prénoms proposés selon l'orientation choisie.
+  function possiblesAmour() {
+    const F = ["Camille", "Léa", "Inès", "Chloé", "Jade", "Louise", "Manon", "Sarah"];
+    const H = ["Sam", "Noah", "Malik", "Yanis", "Lucas", "Adam", "Théo", "Karim"];
+    if (S.orientation === "het") return { liste: F, sexe: "F" };
+    if (S.orientation === "homo") return { liste: H, sexe: "M" };
+    if (S.orientation === "bi") return { liste: F.concat(H), sexe: Math.random() < 0.5 ? "F" : "M" };
+    return { liste: F.concat(H), sexe: Math.random() < 0.5 ? "F" : "M" };
+  }
+
+  function nouveauPartenaire() {
+    const poss = possiblesAmour();
+    const max = ecartMax();
+    const bas = Math.max(16, S.age - max);
+    return { nom: poss.liste[Math.floor(Math.random() * poss.liste.length)], sexe: poss.sexe,
+             age: bas + Math.floor(Math.random() * Math.max(1, S.age + max - bas + 1)),
+             depuis: 0, amour: 50 + Math.floor(Math.random() * 40) };
+  }
+
+  // Notoriété gagnée par le métier, année après année.
+  function notorieteDuMetier() {
+    if (!S.job) return 0;
+    const j = JOBS[S.job];
+    if (j.cat === 5) return 6;
+    if (j.cat === 6) return 2;
+    if (j.nom.indexOf("Chirurgien") === 0 || j.nom.indexOf("Chef d'entreprise") === 0) return 3;
+    if (j.sal >= 50000) return 2;
+    if (j.sal >= 35000) return 1;
+    return 0;
+  }
+
+  // Écart d'âge toléré selon l'âge du personnage.
+  function ecartMax() { const a = S.age; return a <= 20 ? 3 : a <= 30 ? 7 : a <= 45 ? 13 : 18; }
+  function ecartMin() { return S.age <= 20 ? 18 : 21; }
+
+  // Un an passe pour la famille.
+  function grandirEnfants() {
+    (S.enfantsListe || []).forEach(e => {
+      e.age++;
+      if (e.lien === undefined) e.lien = 60;
+      e.lien = clamp(e.lien - 3 + (S.bonheur > 55 ? 2 : 0));
+      if (e.age === 6) dire(e.nom + " entre à l'école primaire.", "");
+      if (e.age === 11) dire(e.nom + " entre au collège.", "");
+      if (e.age === 15) dire(e.nom + " entre au lycée. Il grandit vite.", "");
+      if (e.age === 18) dire(e.nom + " a 18 ans : il peut prendre la suite quand je partirai.", "plus");
+    });
+  }
+
+  // Passer du temps avec un enfant : ça se paie en temps, ça se voit des années plus tard.
+  function jouerAvec(e) {
+    if (e.lien === undefined) e.lien = 60;
+    e.lien = clamp(e.lien + 12);
+    S.bonheur += 8; S.energie -= 5; S.social += 3;
+    dire("Journée avec " + e.nom + " (" + e.age + " ans). Notre lien : " + Math.round(e.lien) + "/100.", "plus");
+    if (e.lien >= 90) dire(e.nom + " et moi sommes inséparables.", "plus");
+  }
+
+  // Repas de famille : les liens comptent, surtout quand on vit seul.
+  function voirProches(qui) {
+    S.social += 9; S.bonheur += 7; S.energie -= 4; S.solitude = Math.max(0, S.solitude - 12);
+    dire("Repas " + (qui === "parents" ? "chez mes parents" : "avec la famille") + ". Les liens se resserrent.", "plus");
+  }
+
+  // Continuer la vie avec un enfant.
+  function enHeritage(par, ageDepart) {
+    S = fresh(ageDepart);
+    S.nom = par.nom;
+    S.age = ageDepart;
+    S.annee = 2026 - (18 - ageDepart) + (par.age - ageDepart);
+    S.talent = par.talent;
+    S.generation = (par.generation || 1) + 1;
+    S.actionsAn = 3;
+    dire("Je reprends la vie de " + S.nom + ", " + S.age + " ans, génération " + S.generation + ".", "big");
+    dire("Talent de famille transmis : " + Math.round(S.talent) + "/100.", "plus");
+    sauver(true);
+    render();
+  }
+
+  const fmt = n => Math.round(n).toLocaleString("fr-FR") + " €";
+  const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
+
+  function dire(txt, cls = "") {
+    S.log.unshift({ t: txt, c: cls, d: "ans " + S.age });
+    if (S.log.length > 90) S.log.pop();
+  }
+
+  /* ---------- sauvegarde ---------- */
+  function sauver(silencieux) {
+    try {
+      localStorage.setItem(CLE, JSON.stringify(S));
+      if (!silencieux) flash("💾 Sauvegardé. Tu peux fermer la page, la vie reprendra où tu l'as laissée.");
+    } catch (e) { flash("Le navigateur a bloqué la sauvegarde ici."); }
+  }
+  function charger() {
+    try {
+      const brut = localStorage.getItem(CLE);
+      if (!brut) return null;
+      const o = JSON.parse(brut);
+      if (!o || typeof o.age !== "number" || !Array.isArray(o.log)) return null;
+      const base = fresh();
+      const v = Object.assign(base, o);
+      if (!Array.isArray(v.enfantsListe)) v.enfantsListe = [];
+      if (!v.partenaire) v.partenaire = null;
+      return v;
+    } catch (e) { return null; }
+  }
+  function effacer() { try { localStorage.removeItem(CLE); } catch (e) {} }
+
+  function ecranDepart() {
+    const o = document.createElement("div");
+    o.className = "over";
+    o.innerHTML = '<div class="box">' +
+      '<h2>🎮 Nouvelle vie</h2>' +
+      '<p class="muted">À quel âge commences-tu ?</p>' +
+      '<div class="row" style="margin-bottom:.7rem">' +
+      [12, 14, 15, 16, 17, 18, 22, 25].map(a => '<button data-age="' + a + '">' + a + " ans</button>").join("") +
+      '</div>' +
+      '<div style="margin-bottom:.7rem">Nom : <input id="nomdep" value="' + pseudoEnCours + '" style="width:100%;padding:.5rem;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);font-family:inherit;font-size:1rem"></div>' +
+      '<p class="muted">Avant 18 ans : 55 de talent au départ et plus d\'années pour le travailler, mais pas de diplôme, pas de métier avant la majorité, et on vit chez ses parents.</p></div>';
+    document.body.appendChild(o);
+    o.addEventListener("click", e => {
+      const b = e.target.closest("button[data-age]");
+      if (!b) return;
+      const champ = $("nomdep");
+      const nom = ((champ && champ.value) || "").trim() || pseudoEnCours;
+      o.remove();
+      nouvelleVie(nom, +b.dataset.age);
+    });
+  }
+
+  function nouvelleVie(nom, ageDepart) {
+    pseudoEnCours = nom || pseudoEnCours;
+    S = fresh(ageDepart);
+    S.actionsAn = 3;
+    dire("Nouvelle vie : " + S.age + " ans en " + S.annee + ", " + fmt(S.argent) + " en poche. On m'appelle " + S.nom + ".", "big");
+    if (S.age < 18) dire("À " + S.age + " ans je vis chez mes parents : collège ou lycée, pas de salaire, un talent encore brut.", "");
+    render();
+  }
+
+  /* ---------- rendu ---------- */
+  function bar(lb, v, inverse) {
+    let cl = "";
+    const eff = inverse ? 100 - v : v;
+    if (eff < 30) cl = " bad"; else if (eff < 55) cl = " warn";
+    return '<div class="bar"><span class="lb">' + lb + '</span><span class="track' + cl + '"><i style="width:' + clamp(v) + '%"></i></span><span class="vv">' + Math.round(v) + '</span></div>';
+  }
+
+  function jobLabel() {
+    if (S.prison > 0) return "En prison";
+    if (!S.job) return S.eduGoal ? "En formation" : "Sans emploi";
+    const j = JOBS[S.job];
+    return j.echel[Math.min(S.echelon, j.echel.length - 1)];
+  }
+
+  const charges = () => LOGEMENTS[S.logement].prix + (S.enfants * 3200) + (S.job ? 1800 : 0);
+  const valeurACharge = () => { let v = 0; (S.enfantsListe || []).forEach(e => { if (e.age < 18) v += 1200; }); return v; };
+
+  function render() {
+    $("av").textContent = S.prison > 0 ? "🚔" : (S.age < 18 ? "🎒" : (!S.job && S.chomage > 0 ? "😟" : (S.bonheur > 75 ? "😄" : S.bonheur > 45 ? "🙂" : "😔")));
+    $("hname").textContent = (S.nom || "Alex Martin") + (S.generation > 1 ? " · gén. " + S.generation : "");
+    $("hage").textContent = S.age;
+    $("hyear").textContent = S.annee;
+    $("hjob").textContent = jobLabel();
+    const st = [S.partenaire ? (S.typeAmour === "marié" ? "marié avec " + S.partenaire.nom : "en couple avec " + S.partenaire.nom + " (" + S.partenaire.age + " ans)") : "célibataire"];
+    if (S.enfants) st.push(S.enfants + (S.enfants > 1 ? " enfants" : " enfant"));
+    if (S.prison > 0) st.push("détenu");
+    else if (S.job) st.push(JOBS[S.job].nom);
+    else if (S.chomage > 0) st.push("au chômage");
+    $("hsub").textContent = S.age + " ans · " + st.join(" · ");
+
+    const pct = S.eduGoal ? Math.min(100, (S.etudie / S.eduGoal.pts) * 100) : S.edu * 20;
+    $("bars").innerHTML =
+      bar("Santé", S.sante) + bar("Mental", S.bonheur) + bar("Énergie", S.energie) +
+      bar("Forme", S.forme) + bar("Relations", S.social) +
+      '<div class="bar"><span class="lb">Talent</span><span class="track"><i style="width:' + clamp(S.talent) + '%"></i></span><span class="vv">' + Math.round(S.talent) + '</span></div>' +
+      '<div class="bar"><span class="lb">Formation</span><span class="track"><i style="width:' + pct + '%"></i></span><span class="vv">' + (S.eduGoal ? S.etudie + "/" + S.eduGoal.pts : EDU[S.edu]) + '</span></div>';
+
+    $("fmon").textContent = fmt(S.argent);
+    $("fmon").className = "val " + (S.argent < 0 ? "bad" : "");
+    $("finc").textContent = fmt(S.revenu);
+    $("fexp").textContent = fmt(charges());
+    $("fedu").textContent = EDU[S.edu];
+    $("fhome").textContent = LOGEMENTS[S.logement].nom;
+
+    $("log").innerHTML = S.log.slice(0, 60).map(l =>
+      '<p><span class="y">' + l.d + '</span><span class="' + l.c + '">' + l.t + '</span></p>').join("");
+
+    buildActions();
+    if (S.prison > 0) $("status").textContent = "En détention : " + S.prison + " an(s) de peine restante(s).";
+    else if (S.actionsAn <= 0) $("status").textContent = "Plus d'action cette année — passe à l'année suivante ▶";
+    else $("status").textContent = S.actionsAn + " action" + (S.actionsAn > 1 ? "s" : "") + " restante" + (S.actionsAn > 1 ? "s" : "") + " cette année.";
+  }
+
+  /* ---------- actions ---------- */
+  function POWOIR(k) {
+    const j = JOBS[k];
+    if (j.cat === 5) return S.talent >= j.talent;
+    if (j.cat === 6) return S.age >= 18;
+    return true;
+  }
+
+  function buildActions() {
+    if (S.fini) { $("acts").innerHTML = ""; return; }
+
+    if (S.prison > 0) {
+      $("acts").innerHTML = '<div class="grp"><h3>🚔 Prison</h3><div class="row">' +
+        '<button disabled>' + S.prison + ' an(s) de peine restante(s)<small>le temps passe, rien à faire</small></button>' +
+        '<button data-act="evasion">Tenter une évasion<small>40 % de réussite, +1 an si échec</small></button>' +
+        '<button data-act="sauver">💾 Sauvegarder</button>' +
+        '<button class="danger" data-act="changer">🔄 Changer de vie</button>' +
+        '</div></div><div class="grp"><h3>⏭️ Temps</h3><div class="row"><button class="primary" data-act="annee">Passer à l\'année suivante</button></div></div>';
+      return;
+    }
+
+    const a = [];
+    // Formation
+    const f = [];
+    if (!S.eduGoal && S.edu < 5) {
+      [{ n: "Préparer un Bac+2 (BTS/DUT)", cible: 2, pts: 2, cout: 600 },
+       { n: "Préparer une Licence (Bac+3)", cible: 3, pts: 3, cout: 1200 },
+       { n: "Préparer un Master (Bac+5)", cible: 4, pts: 4, cout: 2400 },
+       { n: "Préparer un Doctorat", cible: 5, pts: 6, cout: 0 }]
+        .forEach((p, i) => { if (p.cible > S.edu)
+          f.push('<button data-act="etudier" data-i="' + i + '"' + (S.actionsAn <= 0 ? " disabled" : "") + ">" + p.n + "<small>" + p.pts + " ans · " + (p.cout ? fmt(p.cout) + "/an" : "gratuit") + "</small></button>"); });
+    } else if (S.eduGoal) {
+      f.push('<button data-act="etudier"' + (S.actionsAn <= 0 ? " disabled" : "") + '>Réviser<small>' + S.etudie + "/" + S.eduGoal.pts + " ans validés</small></button>");
+    } else {
+      f.push('<button disabled>Niveau maximal atteint<small>' + EDU[S.edu] + "</small></button>");
+    }
+    a.push('<div class="grp"><h3>🎓 Formation</h3><div class="row">' + f.join("") + "</div></div>");
+
+    // Travail
+    const t = [];
+    if (S.job) {
+      t.push('<button data-act="travailler"' + (S.actionsAn <= 0 ? " disabled" : "") + '>Heures sup.<small>+8 % du salaire, usure</small></button>');
+      if (S.echelon < JOBS[S.job].echel.length - 1)
+        t.push('<button data-act="promo"' + (S.actionsAn <= 0 ? " disabled" : "") + '>Demander une promotion<small>' + S.anc + " an(s) d'ancienneté</small></button>");
+      t.push('<button data-act="quitter">Arrêter ce métier<small>perdre le revenu</small></button>');
+    } else if (S.eduGoal) {
+      t.push('<button disabled>Termine d\'abord ta formation<small>' + S.eduGoal.nom + "</small></button>");
+    } else {
+      const dispo = Object.keys(JOBS).filter(k => JOBS[k].edu <= S.edu && POWOIR(k));
+      [[0, "Sans diplôme"], [1, "Niveau Bac+2"], [2, "Niveau Bac+3"], [3, "Niveau Bac+5"], [4, "Doctorat"], [5, "⚡ Métiers de talent"], [6, "🚨 Trafics"]]
+        .forEach(([c, lib]) => {
+          const liste = dispo.filter(k => JOBS[k].cat === c);
+          if (!liste.length) return;
+          t.push('<p class="sous">' + lib + "</p>");
+          liste.slice(0, 12).forEach(k => {
+            const j = JOBS[k];
+            const note = j.cat === 5 ? "talent " + j.talent + "+ (le tien : " + Math.round(S.talent) + ")"
+              : (j.cat === 6 ? "risque : " + Math.round(j.prison * 100) + "% d'arrestation/an · gain " + fmt(j.gain) + "/an"
+              : fmt(j.sal) + "/an");
+            t.push('<button class="' + (j.cat === 6 ? "danger" : "") + '" data-act="postuler" data-job="' + k + '"' + (S.actionsAn <= 0 ? " disabled" : "") + ">" + j.nom + "<small>" + note + "</small></button>");
+          });
+        });
+      if (!dispo.length) t.push("<button disabled>Aucun métier accessible</button>");
+    }
+    a.push('<div class="grp"><h3>💼 Travail</h3><div class="row">' + t.join("") + "</div></div>");
+
+    // Logement
+    const l = [];
+    if (S.logement + 1 < LOGEMENTS.length) l.push('<button data-act="loger" data-i="' + (S.logement + 1) + '"' + (S.actionsAn <= 0 ? " disabled" : "") + '>Emménager : ' + LOGEMENTS[S.logement + 1].nom + "<small>" + fmt(LOGEMENTS[S.logement + 1].prix) + "/an</small></button>");
+    if (S.logement - 1 >= 0 && S.actionsAn > 0) l.push('<button data-act="loger" data-i="' + (S.logement - 1) + '">Redescendre : ' + LOGEMENTS[S.logement - 1].nom + "<small>" + fmt(LOGEMENTS[S.logement - 1].prix) + "/an</small></button>");
+    a.push('<div class="grp"><h3>🏠 Logement</h3><div class="row">' + (l.join("") || "<button disabled>Installé</button>") + "</div></div>");
+
+    // Vie personnelle
+    const s = [];
+    const A = (act, lib, note, cout) => {
+      if (cout && S.argent < cout) return;
+      s.push('<button data-act="' + act + '"' + (S.actionsAn <= 0 ? " disabled" : "") + ">" + lib + "<small>" + note + "</small></button>");
+    };
+    A("sport", "Sport", "+forme, +santé, −énergie", 0);
+    A("soin", "Voir un médecin", fmt(600) + " · +santé", 600);
+    A("therapie", "Thérapie", fmt(1400) + " · +mental", 1400);
+    A("sortir", "Sortir avec des amis", fmt(500) + " · +relations", 500);
+    A("repos", "Se reposer", "+énergie, +mental", 0);
+    A("vacances", "Partir en vacances", fmt(2200) + " · +mental, +relations", 2200);
+    if (!S.partenaire) {
+      if (S.orientation === "as") A("ami", "Faire des rencontres", "amitié, sans couple", 0);
+      else if (S.age >= 15) A("ami", "Rencontrer quelqu'un", "selon ton orientation", 0);
+    } else {
+      A("ami", "Passer du temps avec " + S.partenaire.nom, S.partenaire.age + " ans · amour " + Math.round(S.partenaire.amour) + "/100", 0);
+      A("cadeau", "Week-end en amoureux", fmt(900) + " · +amour", 900);
+      if (S.typeAmour !== "marié" && S.age >= 18) A("marier", "Se marier", fmt(5000), 5000);
+      A("rompre", "Rompre", "retour au célibat", 0);
+    }
+    if (S.partenaire && S.typeAmour === "marié" && S.age >= 15) A("enfant", "Avoir un enfant", "nouvelle vie, nouvelles charges", 0);
+    // Orientation choisie par le joueur
+    const or = ['<span class="sous">Orientation : ' + (ORIENTATIONS.find(x => x.id === S.orientation) || ORIENTATIONS[0]).nom + '</span>'];
+    ORIENTATIONS.forEach(o => or.push('<button data-act="orientation" data-o="' + o.id + '"' + (o.id === S.orientation ? ' class="primary"' : "") + ">" + o.nom + "</button>"));
+    s.push(...or);
+    a.push('<div class="grp"><h3>❤️ Vie personnelle</h3><div class="row">' + s.join("") + "</div></div>");
+
+    // Famille et proches
+    const fam = [];
+    if (S.age >= 18) fam.push('<button data-act="proches" data-qui="parents"' + (S.actionsAn <= 0 ? " disabled" : "") + '>Repas chez mes parents<small>+relations, +mental</small></button>');
+    if (S.age >= 25) fam.push('<button data-act="proches" data-qui="famille"' + (S.actionsAn <= 0 ? " disabled" : "") + '>Voir la famille<small>cousins, oncles, tantes</small></button>');
+    (S.enfantsListe || []).forEach(e => {
+      if (e.age < 18) fam.push('<button data-act="jouer" data-enfant="' + e.nom + '"' + (S.actionsAn <= 0 ? " disabled" : "") + '>Passer du temps avec ' + e.nom + '<small>' + e.age + ' ans · lien ' + Math.round(e.lien || 60) + "/100</small></button>");
+    });
+    if (S.enfantsListe && S.enfantsListe.length) {
+      fam.push('<span class="sous">Mes enfants</span>');
+      S.enfantsListe.forEach(e => fam.push('<button disabled>' + e.nom + ' · ' + e.sexe + ' · ' + e.age + ' ans<small>talent ' + Math.round(e.talent) + '/100 · lien ' + Math.round(e.lien || 60) + "/100</small></button>"));
+    }
+    if (!S.partenaire && S.age >= 15) fam.push('<button disabled>Aucun enfant pour l\'instant<small>trouve d\'abord quelqu\'un</small></button>');
+    else if (!S.partenaire) fam.push('<button disabled>Trop jeune<small>les enfants viendront plus tard</small></button>');
+    else if (S.typeAmour !== "marié") fam.push('<button disabled>Le mariage est une étape<small>se marier pour fonder une famille</small></button>');
+    else fam.push('<button data-act="enfant"' + (S.actionsAn <= 0 ? " disabled" : "") + '>Avoir un enfant<small>nouvelle vie, nouvelles charges</small></button>');
+    a.push('<div class="grp"><h3>👪 Famille</h3><div class="row">' + fam.join("") + "</div></div>");
+
+    // Notoriété
+    if (S.notoriete > 0 || (S.job && JOBS[S.job].cat === 5)) {
+      const star = S.notoriete >= 60, med = S.notoriete >= 25 && S.notoriete < 60;
+      const nt = ["<span class='sous'>Notoriété : " + Math.round(S.notoriete) + "/100 — " +
+        (S.notoriete >= 80 ? "star nationale" : star ? "connu du grand public" : med ? "reconnaissable dans la rue" : "un peu connu localement") + "</span>"];
+      nt.push('<button data-act="interviews"' + (S.actionsAn <= 0 ? " disabled" : "") + '>Accorder des interviews<small>+notoriété, +revenus annexes</small></button>');
+      if (S.notoriete >= 25) nt.push('<button data-act="sponsor"' + (S.actionsAn <= 0 ? " disabled" : "") + '>Signer un contrat de sponsoring<small>revenu selon la notoriété</small></button>');
+      if (S.notoriete >= 60) nt.push('<button data-act="avocats2"' + (S.actionsAn <= 0 ? " disabled" : "") + '>Gérer son image<small>-5 000 € · +notoriété, -pression</small></button>');
+      nt.push('<button data-act="discret"' + (S.actionsAn <= 0 ? " disabled" : "") + '>Rester discret<small>-notoriété, +mental</small></button>');
+      a.push('<div class="grp"><h3>🌟 Notoriété</h3><div class="row">' + nt.join("") + "</div></div>");
+    }
+
+    // Investissements
+    const inv = ['<span class="sous">Argent : ' + fmt(S.argent) + '</span>'];
+    INV.forEach((v, i) => {
+      if (S.argent < v.min) return;
+      inv.push('<button data-act="investir" data-i="' + i + '"' + (S.actionsAn <= 0 ? " disabled" : "") + '>' + v.nom + '<small>' + fmt(v.min) + ' · ' + v.note + "</small></button>");
+    });
+    if (S.patrimoine > 0) {
+      inv.push('<span class="sous">Patrimoine investi : ' + fmt(S.patrimoine) + '</span>');
+      (S.investis || []).forEach(v => inv.push('<button disabled>' + v.nom + '<small>valeur ' + fmt(v.mise) + ' · ' + v.annees + ' an(s)</small></button>'));
+      inv.push('<button data-act="retirer"' + (S.actionsAn <= 0 ? " disabled" : "") + '>Tout retirer<small>récupérer son argent</small></button>');
+    }
+    a.push('<div class="grp"><h3>📈 Investissements</h3><div class="row">' + inv.join("") + "</div></div>");
+
+    // Talent, sauvegarde, changement de vie
+    const g = [];
+    g.push('<button data-act="talent">Entraîner un talent<small>sport, scène, art, contenu</small></button>');
+    g.push('<button data-act="sauver">💾 Sauvegarder</button>');
+    g.push('<button class="danger" data-act="changer">🔄 Changer de vie</button>');
+    a.push('<div class="grp"><h3>⚡ Carrière &amp; partie</h3><div class="row">' + g.join("") + "</div></div>");
+
+    a.push('<div class="grp"><h3>⏭️ Temps</h3><div class="row"><button class="primary" data-act="annee">Passer à l\'année suivante</button></div></div>');
+
+    $("acts").innerHTML = a.join("");
+  }
+
+  function useAction(n) {
+    n = n || 1;
+    if (S.actionsAn < n) { flash("Pas assez d'actions cette année — passe à l'année suivante."); return false; }
+    S.actionsAn -= n; return true;
+  }
+  function flash(t) { $("status").textContent = t; }
+
+  function act(name, ds) {
+    if (S.fini && name !== "changer") return;
+    const d = ds || {};
+
+    switch (name) {
+      case "etudier": {
+        if (!S.eduGoal) {
+          const paliers = [
+            { nom: "Bac+2", cible: 2, pts: 2, cout: 600 },
+            { nom: "Bac+3", cible: 3, pts: 3, cout: 1200 },
+            { nom: "Bac+5", cible: 4, pts: 4, cout: 2400 },
+            { nom: "Doctorat", cible: 5, pts: 6, cout: 0 }
+          ].filter(p => p.cible > S.edu);
+          const p = paliers[+d.i] || paliers[0];
+          if (!p) { flash("Formation impossible."); return; }
+          if (!useAction()) return;
+          S.eduGoal = { nom: p.nom, cible: p.cible, pts: p.pts, cout: p.cout };
+          S.etudie = 0;
+          dire("Je m'inscris en " + p.nom + ". Il faudra " + p.pts + " ans.", "big");
+        } else {
+          if (!useAction()) return;
+          S.etudie += 1;
+          S.bonheur -= 4; S.energie -= 6; S.social -= 3;
+          dire("Année d'études validée (" + S.etudie + "/" + S.eduGoal.pts + ").");
+          if (S.etudie >= S.eduGoal.pts) {
+            S.edu = S.eduGoal.cible;
+            dire("🎓 Diplôme obtenu : " + EDU[S.edu] + " !", "big plus");
+            S.bonheur += 12; S.social += 5; S.eduGoal = null; S.etudie = 0;
+          }
+        }
+        break;
+      }
+
+      case "postuler": {
+        if (!useAction()) return;
+        const key = d.job, j = JOBS[key];
+        if (!j) { flash("Métier inconnu."); return; }
+        let p = 0.72 - Math.min(.35, (S.annee % 7) * 0.02) + (S.social - 60) / 300 + (S.edu - j.edu) * .05;
+        if (j.cat === 5) p = 0.3 + (S.talent - j.talent) / 100 + S.social / 500;
+        if (j.cat === 6) p = 0.8;
+        if (j.cat === 6) {
+          S.job = key; S.echelon = 0; S.anc = 0; S.chomage = 0;
+          S.revenu = j.gain * 0.5;
+          dire("Je passe de l'autre côté : " + j.nom + ". Premier coup : +" + fmt(j.gain * 0.5) + ".", "big minus");
+          S.bonheur += 4; S.sante -= 3;
+        } else if (Math.random() < p) {
+          S.job = key; S.echelon = 0; S.anc = 0; S.chomage = 0;
+          S.revenu = j.sal;
+          dire("Embauche : " + j.nom + ", " + fmt(j.sal) + "/an.", "big plus");
+          S.bonheur += 6; S.energie -= 4;
+        } else {
+          S.chomage = Math.max(S.chomage, 1);
+          dire(j.cat === 5 ? "Audition ratée pour " + j.nom + ". Il faut plus de talent." : "Candidature refusée pour " + j.nom + ". Je retenterai.", "minus");
+          S.bonheur -= 5;
+        }
+        break;
+      }
+
+      case "talent": {
+        if (!useAction()) return;
+        S.talent = clamp(S.talent + (S.age < 24 ? 7 : 3), 0, 100);
+        S.energie -= 6; S.bonheur += 3;
+        dire("Entraînement intensif : talent " + Math.round(S.talent) + "/100.", "plus");
+        break;
+      }
+
+      case "travailler": {
+        if (!useAction()) return;
+        const j = JOBS[S.job];
+        const bonus = S.revenu * 0.08;
+        S.argent += bonus;
+        S.sante -= j.usure * .35; S.energie -= 8; S.bonheur -= 3; S.forme -= 2;
+        dire("Heures supplémentaires : +" + fmt(bonus) + ". Mon corps s'en souvient.", "plus");
+        break;
+      }
+
+      case "promo": {
+        if (!useAction()) return;
+        const j = JOBS[S.job];
+        const besoin = 2 + S.echelon * 2;
+        if (S.anc >= besoin && Math.random() < .68) {
+          S.echelon++;
+          S.revenu = j.illegal ? j.gain * (1 + S.echelon * .5) : j.sal * (1 + S.echelon * .35);
+          dire("Promotion : " + j.echel[Math.min(S.echelon, j.echel.length - 1)] + " — " + fmt(S.revenu) + "/an.", "big plus");
+          S.bonheur += 10;
+        } else {
+          dire("Promotion refusée. « Pas encore. »", "minus");
+          S.bonheur -= 4;
+        }
+        break;
+      }
+
+      case "quitter": {
+        if (!useAction()) return;
+        dire("J'arrête mon poste de " + JOBS[S.job].nom + ".", "minus");
+        S.job = null; S.echelon = 0; S.anc = 0; S.revenu = 0; S.chomage = 1; S.bonheur -= 3;
+        break;
+      }
+
+      case "loger": {
+        const i = +d.i;
+        const nouveau = LOGEMENTS[i];
+        if (!nouveau) return;
+        if (!useAction()) return;
+        if (nouveau.prix > 0) {
+          const caution = nouveau.prix * 0.25;
+          if (S.argent < caution) { S.actionsAn++; flash("Il faut " + fmt(caution) + " de caution."); return; }
+          S.argent -= caution;
+        }
+        S.logement = i;
+        S.bonheur += nouveau.confort * 2 - 4; S.sante += nouveau.confort;
+        dire("Emménagement : " + nouveau.nom + " (" + fmt(nouveau.prix) + "/an).", "big");
+        break;
+      }
+
+      case "sport":
+        if (!useAction()) return;
+        S.forme += 9; S.sante += 5; S.energie -= 5; S.bonheur += 3;
+        dire("Sport régulier : je me sens mieux dans mon corps.", "plus"); break;
+
+      case "soin":
+        if (S.argent < 600) { flash("Pas assez d'argent."); return; }
+        if (!useAction()) return;
+        S.argent -= 600; S.sante += 12;
+        dire("Consultation médicale : +santé.", "plus"); break;
+
+      case "therapie":
+        if (S.argent < 1400) { flash("Pas assez d'argent."); return; }
+        if (!useAction()) return;
+        S.argent -= 1400; S.bonheur += 14; S.social += 3;
+        dire("Suivi psy : j'apprends à gérer ce que je ressens.", "plus"); break;
+
+      case "sortir":
+        if (S.argent < 500) { flash("Pas assez d'argent."); return; }
+        if (!useAction()) return;
+        S.argent -= 500; S.social += 11; S.bonheur += 7; S.energie -= 4;
+        dire("Soirée avec des amis. Ça fait du bien.", "plus"); break;
+
+      case "repos":
+        if (!useAction()) return;
+        S.energie += 20; S.bonheur += 4; S.sante += 2;
+        dire("Une année plus calme, à récupérer."); break;
+
+      case "vacances":
+        if (S.argent < 2200) { flash("Pas assez d'argent."); return; }
+        if (!useAction()) return;
+        S.argent -= 2200; S.bonheur += 16; S.social += 7; S.energie += 12;
+        dire("Vacances : déconnexion totale, ça change tout.", "plus"); break;
+
+      case "ami": {
+        if (!useAction()) return;
+        if (S.partenaire) {
+          S.partenaire.amour = clamp(S.partenaire.amour + 10);
+          S.social += 6; S.bonheur += 5;
+          dire("Année solide avec " + S.partenaire.nom + " (" + S.partenaire.depuis + " ans ensemble). Amour : " + Math.round(S.partenaire.amour) + "/100.", "plus");
+          if (S.partenaire.amour >= 92) dire("On est vraiment bien ensemble. " + S.partenaire.nom + " est la bonne personne.", "plus");
+          break;
+        }
+        const p = .3 + (S.social + S.bonheur) / 400 - (S.age > 50 ? .1 : 0);
+        if (Math.random() < p) {
+          S.partenaire = nouveauPartenaire(); S.typeAmour = "en couple";
+          S.bonheur += 15; S.social += 8;
+          dire("Je rencontre " + S.partenaire.nom + ", " + S.partenaire.age + " ans. On se lance.", "big plus");
+        } else dire("Quelques rendez-vous, rien de plus.");
+        break;
+      }
+
+      case "marier":
+        if (S.argent < 8000) { flash("Pas assez d'argent."); return; }
+        if (!useAction()) return;
+        S.argent -= 8000; S.typeAmour = "marié"; S.bonheur += 18; S.social += 10;
+        dire("💍 On se marie.", "big plus"); break;
+
+      case "enfant":
+        if (!useAction()) return;
+        const bebe = nouvelEnfant();
+        S.enfantsListe.push(bebe); S.enfants++;
+        S.bonheur += 14; S.energie -= 12; S.social -= 3;
+        dire("👶 Naissance de " + bebe.nom + ", mon " + S.enfants + "e enfant.", "big plus"); break;
+
+      case "cadeau": {
+        if (S.argent < 900) { flash("Pas assez d'argent."); return; }
+        if (!useAction()) return;
+        S.argent -= 900;
+        S.partenaire.amour = clamp(S.partenaire.amour + 20);
+        S.bonheur += 12;
+        dire("Week-end en amoureux avec " + S.partenaire.nom + ". Amour : " + Math.round(S.partenaire.amour) + "/100.", "plus");
+        break;
+      }
+      case "rompre":
+        if (!useAction()) return;
+        dire("Je romps avec " + S.partenaire.nom + ".", "minus");
+        S.partenaire = null; S.typeAmour = null; S.bonheur -= 12; S.social -= 4;
+        break;
+      case "heriter": {
+        const enfant = (S.enfantsListe || []).find(x => x.nom === d.enfant);
+        if (!enfant) { flash("Enfant introuvable."); return; }
+        const ov = document.querySelector(".over");
+        if (ov) ov.remove();
+        enHeritage(enfant, Math.max(16, enfant.age));
+        break;
+      }
+      case "evasion":
+        if (!useAction()) return;
+        if (Math.random() < 0.4) { S.prison = 0; S.bonheur += 8; dire("Évasion réussie. Je disparais dans la nature.", "big minus"); }
+        else { S.prison += 1; S.bonheur -= 8; dire("Évasion ratée : la peine est prolongée d'un an.", "minus"); }
+        break;
+
+      case "opp" : {
+        const o = OPPORTUNITES.find(x => x.id === S.opportunite);
+        if (!o) { flash("Aucune opportunité en cours."); return; }
+        const opt = o.options[+d.opt];
+        if (!opt) return;
+        const res = opt.fn(S);
+        S.opportunite = null;
+        dire("« " + o.titre + " » — " + res, "big plus");
+        sauver(true);
+        render();
+        return;
+      }
+
+      case "proches":
+        if (!useAction()) return;
+        voirProches(d.qui || "parents");
+        break;
+
+      case "jouer": {
+        const e = (S.enfantsListe || []).find(x => x.nom === d.enfant);
+        if (!e) { flash("Enfant introuvable."); return; }
+        if (!useAction()) return;
+        jouerAvec(e);
+        break;
+      }
+
+      case "opp": {
+        const o = OPPORTUNITES.find(x => x.id === S.opportunite);
+        if (!o) { flash("Aucune opportunité en cours."); return; }
+        const opt = o.options[+d.opt];
+        if (!opt) return;
+        const res = opt.fn(S);
+        S.opportunite = null;
+        dire("« " + o.titre + " » — " + res, "big plus");
+        sauver(true); render();
+        return;
+      }
+
+      case "orientation": {
+        const o = ORIENTATIONS.find(x => x.id === d.o);
+        if (!o) return;
+        S.orientation = o.id;
+        if (o.id === "as") dire("Je me reconnais asexuel : le couple n'est pas une priorité pour moi.", "big");
+        else dire("Je me définis comme " + o.nom.toLowerCase() + ".", "big");
+        sauver(true); render();
+        return;
+      }
+
+      case "interviews":
+        if (!useAction()) return;
+        S.notoriete = clamp(S.notoriete + 6);
+        S.argent += 300 + S.notoriete * 60;
+        S.energie -= 5; S.bonheur -= 2;
+        dire("Interviews et plateaux : notoriété " + Math.round(S.notoriete) + "/100, +" + fmt(300 + S.notoriete * 60) + ".", "plus");
+        break;
+
+      case "sponsor":
+        if (!useAction()) return;
+        {
+          const gain = Math.round(S.notoriete * 900);
+          S.argent += gain;
+          dire("Contrat de sponsoring signé : +" + fmt(gain) + " pour l'année.", "big plus");
+          S.notoriete = clamp(S.notoriete + 3);
+        }
+        break;
+
+      case "avocats2":
+        if (S.argent < 5000) { flash("Pas assez d'argent."); return; }
+        if (!useAction()) return;
+        S.argent -= 5000;
+        S.notoriete = clamp(S.notoriete + 8); S.bonheur += 6;
+        dire("Mon équipe gère mon image : notoriété " + Math.round(S.notoriete) + "/100, pression en baisse.", "plus");
+        break;
+
+      case "discret":
+        if (!useAction()) return;
+        S.notoriete = clamp(S.notoriete - 12);
+        S.bonheur += 8; S.energie += 5;
+        dire("Je me fais discret quelque temps. On me reconnaît moins, je respire.", "plus");
+        break;
+
+      case "investir": {
+        const v = INV[+d.i];
+        if (!v || S.argent < v.min) { flash("Pas assez d'argent."); return; }
+        if (!useAction()) return;
+        S.argent -= v.min;
+        S.patrimoine = (S.patrimoine || 0) + v.min;
+        if (!S.investis) S.investis = [];
+        S.investis.push({ nom: v.nom, mise: v.min, gain: v.gain, risque: v.risque, loyer: v.loyer || 0, annees: 0 });
+        dire("J'investis " + fmt(v.min) + " dans " + v.nom + ".", "big");
+        break;
+      }
+
+      case "retirer": {
+        if (!S.investis || !S.investis.length) { flash("Aucun placement."); return; }
+        if (!useAction()) return;
+        let total = 0;
+        S.investis.forEach(v => { total += v.mise; });
+        S.argent += total; S.investis = []; S.patrimoine = 0;
+        dire("Je liquide mes placements : " + fmt(total) + " récupérés.", "minus");
+        break;
+      }
+
+      case "sauver": sauver(); break;
+
+      case "changer": {
+        const anc = S.age, vieux = S.argent, metier = S.job ? JOBS[S.job].nom : "sans emploi";
+        const ov = document.querySelector(".over");
+        if (ov) ov.remove();
+        ecranDepart();
+        dire("J'ai vécu jusqu'à " + anc + " ans (" + metier + ", " + fmt(vieux) + "). Nouveau départ à choisir.", "big");
+        break;
+      }
+
+      case "annee": nextYear(); return;
+    }
+
+    if (S.argent < 0 && S.job !== null) { dire("Découvert bancaire : les dettes s'accumulent.", "minus"); S.bonheur -= 4; }
+    sauver(true);
+    render();
+  }
+
+  /* ---------- fin d'année ---------- */
+  function nextYear() {
+    if (S.fini) return;
+    S.age++; S.annee++; S.actionsAn = 3;
+
+    // Détention
+    if (S.prison > 0) {
+      S.prison--;
+      S.bonheur -= 10; S.social -= 6; S.energie -= 5; S.sante -= 2;
+      if (S.prison > 0) dire("Encore " + S.prison + " an(s) de prison.", "minus");
+      else dire("Je sors de prison : libre, avec un casier judiciaire.", "big");
+      S.actionsAn = 0;
+      S.forme -= 2;
+      ["sante", "bonheur", "energie", "forme", "social"].forEach(k => S[k] = clamp(S[k]));
+      render(); sauver(true);
+      if (S.sante <= 0) return fin("Mort en détention");
+      if (S.age >= 80) return fin("Fin de vie à 80 ans");
+      return;
+    }
+
+    // Métiers illégaux : encaissement puis risque d'arrestation
+    if (S.job && JOBS[S.job].illegal) {
+      const j = JOBS[S.job];
+      const gain = j.gain * (1 + S.echelon * 0.5);
+      S.argent += gain; S.anc++;
+      S.bonheur -= j.stress * .5; S.sante -= 2; S.energie -= 4;
+      dire(j.nom + " : +" + fmt(gain) + " encaissé cette année.", "plus");
+      if (Math.random() > j.prison) {
+        if (S.echelon < j.echel.length - 1) {
+          S.echelon++;
+          dire("Je monte dans le milieu : " + j.echel[S.echelon] + ".", "plus");
+        }
+      } else {
+        S.chomage = 1; S.bonheur -= 12;
+        dire("Arrestation ! " + j.nom + " — contrôle de police.", "big minus");
+        if (Math.random() < 0.6 + (j.prison - 0.15) * 2) {
+          S.prison = 3 + Math.floor(Math.random() * 6);
+          S.job = null; S.revenu = 0;
+          dire("Condamné : " + S.prison + " ans de prison.", "big minus");
+        } else dire("Relâché faute de preuves. J'ai eu chaud.");
+      }
+      if (S.job) S.revenu = j.gain * (1 + S.echelon * 0.5);
+      dire("—— " + S.age + " ans ——", "big");
+      ["sante", "bonheur", "energie", "forme", "social"].forEach(k => S[k] = clamp(S[k]));
+      render(); sauver(true);
+      if (S.sante <= 0) return fin("Mort de maladie");
+      if (S.age >= 80) return fin("Fin de vie à 80 ans");
+      return;
+    }
+
+    // Revenus et charges
+    if (S.job) {
+      const j = JOBS[S.job];
+      const net = S.revenu * 0.75;
+      const ch = charges();
+      S.argent += net - ch;
+      S.anc++;
+      S.sante -= j.usure * .7;
+      S.bonheur -= j.stress * .45;
+      S.energie -= 6;
+      dire("Année de travail : " + fmt(net) + " net, " + fmt(ch) + " de charges (" + (net - ch >= 0 ? "+" : "") + fmt(net - ch) + ").", net - ch >= 0 ? "plus" : "minus");
+    } else {
+      const ch = charges();
+      if (S.chomage > 0) { S.argent -= Math.max(0, ch - 7800); S.bonheur -= 3; }
+      else S.argent -= ch;
+    }
+
+    // Opportunité de l'année : rare, et chaque réponse laisse une trace.
+    S.opportunite = null;
+    if (Math.random() < 0.28) {
+      const dispo = OPPORTUNITES.filter(o => {
+        try { return o.quand(S) && !(S.oppsVues || []).includes(o.id); } catch (e) { return false; }
+      });
+      if (dispo.length) {
+        const o = dispo[Math.floor(Math.random() * dispo.length)];
+        S.opportunite = o.id;
+        if (!S.oppsVues) S.oppsVues = [];
+        S.oppsVues.push(o.id);
+      }
+    }
+
+    // Frais de formation
+    if (S.eduGoal && S.eduGoal.cout) {
+      if (S.argent >= S.eduGoal.cout) S.argent -= S.eduGoal.cout;
+      else { dire("Je dois abandonner ma formation faute d'argent.", "minus"); S.eduGoal = null; S.etudie = 0; }
+    }
+
+    // La famille grandit
+    grandirEnfants();
+
+    // Le bac arrive tout seul à 18 ans
+    if (S.age === 18 && S.edu < 1) {
+      S.edu = 1;
+      dire("Bac obtenu. Les portes s'ouvrent un peu.", "big plus");
+    }
+
+    // La famille grandit
+    grandirEnfants();
+
+    // Le bac arrive tout seul à 18 ans
+    if (S.age === 18 && S.edu < 1) { S.edu = 1; dire("Bac obtenu. Les portes s'ouvrent un peu.", "big plus"); }
+
+    // Vieillissement
+    S.sante -= .5 + Math.max(0, (S.age - 35) * 0.35);
+    S.forme -= .8 + Math.max(0, (S.age - 30) * 0.2);
+    S.energie -= Math.max(0, (S.age - 40) * 0.4);
+    if (S.partenaire) {
+      S.partenaire.age++;
+      S.partenaire.depuis++;
+      // L'amour s'use lentement, jamais brutalement : une relation peut durer toute une vie.
+      S.partenaire.amour = clamp(S.partenaire.amour - 2 + (S.bonheur > 55 ? 2 : 0) + (S.partenaire.depuis > 3 ? 2 : 0));
+      S.bonheur += 2; S.social += 1;
+      // Un écart d'âge devenu absurde pèse, mais ne rompt pas : c'est toi qui décides.
+      if (S.partenaire.age >= 70) { dire(S.partenaire.nom + " traverse une période difficile, mais on tient.", "minus"); S.bonheur -= 5; }
+    } else {
+      S.social -= 2; S.bonheur -= Math.max(0, (S.age - 25) * .35);
+      S.solitude = (S.solitude || 0) + 4;
+      if (S.solitude >= 20) { dire("Je me sens seul. Il faudrait voir du monde.", "minus"); S.bonheur -= 5; }
+    }
+    if (S.enfants) { S.argent -= valeurACharge(); S.bonheur += 3; S.energie -= 5; }
+    if (S.age < 18 && !S.enfantsListe.length) S.social += 3;
+    if (S.age > 62 && S.job) {
+      dire("Retraite : je quitte " + JOBS[S.job].nom + ".", "big");
+      S.job = null; S.revenu = 0; S.chomage = 0;
+    }
+
+    // Placements : ils vivent, rapportent, ou s'effondrent.
+    if (S.investis && S.investis.length) {
+      let rente = 0;
+      (S.investis).forEach(v => {
+        v.annees++;
+        const echec = Math.random() < v.risque;
+        const taux = echec ? -v.risque * 1.4 : v.gain;
+        v.mise = Math.max(0, Math.round(v.mise * (1 + taux)));
+        rente += v.mise * (v.loyer ? 0.2 : 0);
+        if (echec && v.mise < v.mise * 0.7) dire(v.nom + " : mauvaise année, la mise fond.", "minus");
+      });
+      S.argent += rente;
+      S.patrimoine = S.investis.reduce((t, v) => t + v.mise, 0);
+      dire("Placements : valeur " + fmt(S.patrimoine) + (rente ? " · loyers +" + fmt(rente) : "") + ".", rente ? "plus" : "");
+    }
+
+    // Notoriété du métier
+    const nv = notorieteDuMetier();
+    if (nv) {
+      S.notoriete = clamp(S.notoriete + nv);
+      if (S.notoriete >= 25 && !S.traits.includes("Reconnu")) { trait("Reconnu"); dire("On commence à me reconnaître dans la rue.", "plus"); }
+      if (S.notoriete >= 80 && !S.traits.includes("Star")) { trait("Star"); dire("Je suis devenu une star : plus de contrats, plus de pression.", "big plus"); }
+    }
+
+    // Traits
+    if (S.sante < 25 && S.traits.indexOf("Fragile") < 0) { S.traits.push("Fragile"); dire("Ma santé fragile me rattrape.", "minus"); }
+    if (S.bonheur < 25 && S.traits.indexOf("Burn-out") < 0) { S.traits.push("Burn-out"); dire("Épuisement : burn-out.", "minus"); S.job = null; S.revenu = 0; S.chomage = 1; }
+    if (S.forme < 25 && S.traits.indexOf("Essoufflé") < 0) { S.traits.push("Essoufflé"); dire("Je m'essouffle vite, il faut bouger."); }
+    if (S.argent > 60000 && S.traits.indexOf("Financièrement à l'aise") < 0) { S.traits.push("Financièrement à l'aise"); dire("Je n'ai plus peur de la fin du mois.", "plus"); }
+
+    dire("—— " + S.age + " ans ——", "big");
+    ["sante", "bonheur", "energie", "forme", "social"].forEach(k => S[k] = clamp(S[k]));
+    render(); sauver(true);
+
+    if (S.sante <= 0) return fin("Mort de maladie");
+    if (S.age >= 80) return fin("Fin de vie à 80 ans");
+    if (!S.job && S.argent < -30000 && !S.eduGoal) return fin("Sans emploi et surendetté");
+  }
+
+  function fin(raison) {
+    S.fini = true;
+    sauver(true);
+    const heritiers = (S.enfantsListe || []).filter(e => e.age >= 16);
+    const score = Math.round(clamp(S.bonheur * .4 + S.sante * .25 + S.social * .15 + Math.min(100, S.argent / 3000) * .2));
+    const o = document.createElement("div");
+    o.className = "over";
+    o.innerHTML = '<div class="box"><h2>' + (raison === "Mort de maladie" || raison === "Mort en détention" ? "🕯️ " : "🌅 ") + raison + "</h2>" +
+      '<p class="muted">Tu as vécu jusqu\'à <strong>' + S.age + " ans</strong> (" + (S.annee) + ").</p>" +
+      '<p class="score">' + score + "<small>/100</small></p>" +
+      "<p><strong>Bilan</strong><br>Nom : " + S.nom + "<br>Diplôme : " + EDU[S.edu] +
+      "<br>Dernier métier : " + (S.job ? JOBS[S.job].nom : "aucun") +
+      "<br>Situation : " + (S.partenaire ? (S.typeAmour === "marié" ? "marié avec " + S.partenaire.nom : "en couple avec " + S.partenaire.nom) : "célibataire") + (S.enfants ? " · " + S.enfants + " enfant(s)" : "") +
+      "<br>Orientation : " + ((ORIENTATIONS.find(x => x.id === S.orientation) || ORIENTATIONS[0]).nom) +
+      (S.notoriete ? "<br>Notoriété atteinte : " + Math.round(S.notoriete) + "/100" : "") +
+      (S.patrimoine ? "<br>Patrimoine investi : " + fmt(S.patrimoine) : "") +
+      "<br>Logement : " + LOGEMENTS[S.logement].nom +
+      "<br>Patrimoine final : " + fmt(S.argent) + "</p>" +
+      '<p class="muted">' + (score > 75 ? "Une vie bien menée, peu de regrets." : score > 50 ? "Une vie correcte, avec ses zones d'ombre." : "Une vie dure. Le réalisme est parfois brutal.") + "</p>" +
+      (heritiers.length
+        ? '<p><strong>Continuer la famille</strong><br>Un de tes enfants peut reprendre la vie à la génération suivante, en gardant son âge et son talent.</p><div class="row" style="margin-bottom:.8rem">' +
+          heritiers.map(e => '<button class="primary" data-heritier="' + e.nom + '">▶ ' + e.nom + '<small>' + e.age + ' ans · talent ' + Math.round(e.talent) + '</small></button>').join("") + '</div>'
+        : '<p class="muted">Aucun enfant de 16 ans ou plus : la lignée s\'arrête ici.</p>') +
+      '<button id="again">🔄 Nouvelle famille</button></div>';
+    document.body.appendChild(o);
+    o.addEventListener("click", e => {
+      const b = e.target.closest("button[data-heritier], #again");
+      if (!b) return;
+      if (b.id === "again") { o.remove(); ecranDepart(); return; }
+      const enfant = (S.enfantsListe || []).find(x => x.nom === b.dataset.heritier);
+      if (!enfant) return;
+      o.remove();
+      enHeritage(enfant, Math.max(16, enfant.age));
+    });
+  }
+
+  /* ---------- démarrage ---------- */
+  S = charger();
+  if (S) { $("banner").hidden = false; render(); }
+  else ecranDepart();
+
+  window.addEventListener("beforeunload", () => sauver(true));
+  document.addEventListener("visibilitychange", () => { if (document.hidden) sauver(true); });
+  $("raz").onclick = () => {
+    effacer(); $("banner").hidden = true;
+    nouvelleVie(pseudoEnCours);
+    flash("Tout est effacé : nouvelle vie commencée.");
+  };
+  $("acts").addEventListener("click", e => {
+    const b = e.target.closest("button[data-act]");
+    if (!b || b.disabled) return;
+    act(b.dataset.act, b.dataset);
+  });
+})();
+</script>
+
+</body>
+</html>
